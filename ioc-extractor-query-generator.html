@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>IOC Extractor & Query Generator</title>
+<style>
+  :root{
+    --bg:#0a0e13;
+    --panel:#10161d;
+    --panel-alt:#141c25;
+    --border:#1f2b36;
+    --text:#c9d6de;
+    --text-dim:#6d7f8d;
+    --accent:#3ddc97;
+    --accent-dim:#1f6e4f;
+    --amber:#e0a640;
+    --red:#e0524a;
+    --mono:'SF Mono','Consolas','Monaco','Courier New',monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--mono);
+    font-size:13px;
+    line-height:1.5;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 24px 60px;}
+  header{
+    display:flex;justify-content:space-between;align-items:baseline;
+    border-bottom:1px solid var(--border);
+    padding-bottom:14px;margin-bottom:18px;
+  }
+  h1{
+    font-size:16px;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--accent);margin:0;font-weight:600;
+  }
+  .sub{color:var(--text-dim);font-size:11px;margin-top:4px;}
+  .badge{
+    font-size:10px;color:var(--text-dim);border:1px solid var(--border);
+    padding:3px 8px;border-radius:3px;
+  }
+  .panel{
+    background:var(--panel);border:1px solid var(--border);
+    border-radius:4px;padding:16px;margin-bottom:16px;
+  }
+  .panel-title{
+    font-size:11px;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--text-dim);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;
+  }
+  textarea{
+    width:100%;min-height:150px;background:var(--panel-alt);
+    border:1px solid var(--border);color:var(--text);
+    font-family:var(--mono);font-size:12.5px;padding:10px;border-radius:3px;
+    resize:vertical;
+  }
+  textarea:focus{outline:none;border-color:var(--accent-dim);}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px;}
+  button{
+    background:var(--accent-dim);color:#dff5ea;border:1px solid var(--accent-dim);
+    font-family:var(--mono);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;
+    padding:8px 14px;border-radius:3px;cursor:pointer;
+  }
+  button:hover{background:var(--accent);color:#04140d;}
+  button.ghost{background:transparent;color:var(--text-dim);border:1px solid var(--border);}
+  button.ghost:hover{color:var(--text);border-color:var(--text-dim);}
+  button.small{padding:4px 9px;font-size:10.5px;}
+  label.chk{display:flex;align-items:center;gap:6px;color:var(--text-dim);font-size:11.5px;cursor:pointer;}
+  input[type=checkbox]{accent-color:var(--accent);}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;}
+  .stat{
+    border:1px solid var(--border);border-radius:3px;padding:8px 12px;
+    min-width:88px;background:var(--panel-alt);
+  }
+  .stat .n{font-size:18px;color:var(--accent);font-weight:600;}
+  .stat .l{font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em;}
+  .cat{
+    border:1px solid var(--border);border-radius:4px;margin-bottom:14px;background:var(--panel);
+  }
+  .cat-head{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:10px 14px;border-bottom:1px solid var(--border);background:var(--panel-alt);
+    border-radius:4px 4px 0 0;
+  }
+  .cat-head .name{color:var(--amber);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;}
+  .cat-head .count{color:var(--text-dim);font-size:11px;}
+  .cat-body{padding:10px 14px;}
+  .ioc-list{max-height:160px;overflow-y:auto;font-size:12px;color:var(--text);}
+  .ioc-list div{padding:2px 0;border-bottom:1px dashed #1a232c;word-break:break-all;}
+  .ioc-list div.flag{color:var(--red);}
+  .queries{margin-top:12px;}
+  .q-block{margin-bottom:10px;}
+  .q-label{color:var(--text-dim);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;display:flex;justify-content:space-between;}
+  pre{
+    background:#070a0e;border:1px solid var(--border);border-radius:3px;
+    padding:9px 11px;overflow-x:auto;font-size:11.5px;color:#a8e6c7;margin:0;
+  }
+  .empty{color:var(--text-dim);font-size:12px;padding:20px;text-align:center;}
+  .kev-hit{
+    display:inline-block;background:#2a1418;color:var(--red);border:1px solid #5a2a2a;
+    font-size:10px;padding:1px 6px;border-radius:2px;margin-left:6px;text-transform:uppercase;
+  }
+  .kev-clean{color:var(--text-dim);font-size:10px;margin-left:6px;}
+  .live-status{font-size:10.5px;color:var(--text-dim);margin-top:6px;}
+  .live-status.ok{color:var(--accent);}
+  .live-status.err{color:var(--amber);}
+  footer{color:var(--text-dim);font-size:10.5px;text-align:center;margin-top:24px;}
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>IOC Extractor & Query Generator</h1>
+      <div class="sub">Paste a report → extract indicators → generate Splunk SPL / Defender KQL hunt queries</div>
+    </div>
+    <div class="badge" id="clock"></div>
+  </header>
+
+  <div class="panel">
+    <div class="panel-title">Source text</div>
+    <textarea id="input" placeholder="Paste threat intel report, advisory, or incident notes here. Defanged indicators (hxxp, [.], [at], (dot)) are auto-refanged before extraction."></textarea>
+    <div class="row">
+      <button onclick="extract()">Extract Indicators</button>
+      <button class="ghost" onclick="loadSample()">Load Sample</button>
+      <button class="ghost" onclick="clearAll()">Clear</button>
+      <label class="chk"><input type="checkbox" id="defangDisplay"> Defang indicators in display list</label>
+      <label class="chk"><input type="checkbox" id="kevCheck" checked> Check CVEs against CISA KEV (live)</label>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <div id="results"></div>
+
+  <div class="panel" id="exportPanel" style="display:none;">
+    <div class="panel-title">Export<span></span></div>
+    <div class="row">
+      <button onclick="copyMarkdown()">Copy Full Markdown Summary</button>
+      <span class="live-status" id="exportStatus"></span>
+    </div>
+  </div>
+
+  <footer>Runs entirely client-side. Nothing is transmitted except the optional live CISA KEV lookup (raw.githubusercontent.com).</footer>
+</div>
+
+<script>
+document.getElementById('clock').textContent = new Date().toISOString().slice(0,19).replace('T',' ')+'Z';
+
+const SAMPLE = `Incident Report - Suspicious Activity
+Analysts observed C2 traffic to hxxp://malicious-update[.]net/beacon and 185[.]220[.]101[.]45.
+A secondary host resolved evil-domain(.)biz and contacted 45.33.32.156 over port 443.
+Dropped payload hash (SHA256): 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0
+Legacy sample MD5: 44d88612fea8a8f36de82e1278abb02f
+Phishing sender: attacker[at]evil-domain[.]biz
+Exploited vulnerability: CVE-2024-21887 and CVE-2023-34362 were leveraged for initial access.
+Initial access was consistent with T1566.001 (spearphishing attachment), followed by T1059.001
+for execution and T1090 for proxying C2 traffic.
+Related URL: hxxps://cdn-assets-update[.]com/payload.php?id=1`;
+
+function loadSample(){document.getElementById('input').value = SAMPLE;}
+function clearAll(){
+  document.getElementById('input').value='';
+  document.getElementById('results').innerHTML='';
+  document.getElementById('stats').innerHTML='';
+  document.getElementById('exportPanel').style.display='none';
+}
+
+function normalize(text){
+  // Normalize copy-paste artifacts from web pages / PDFs / docs before extraction:
+  // typographic dashes, all whitespace variants, invisible/format characters, smart quotes.
+  return text
+    .replace(/[\u2010-\u2015\u00AD]/g,'-')                 // dash variants + soft hyphen -> hyphen
+    .replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g,' ')// all space variants -> plain space
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g,'')             // zero-width / word-joiner / BOM -> removed
+    .replace(/[\u2018\u2019]/g,"'")
+    .replace(/[\u201C\u201D]/g,'"');
+}
+
+function refang(text){
+  return normalize(text)
+    .replace(/hxxps/gi,'https')
+    .replace(/hxxp/gi,'http')
+    .replace(/\[\.\]|\(\.\)|\{\.\}/g,'.')
+    .replace(/\[:\]|\(:\)/g,':')
+    .replace(/\[at\]|\(at\)/gi,'@')
+    .replace(/\[dot\]|\(dot\)/gi,'.');
+}
+function defang(v){
+  return v.replace(/^https/i,'hxxps').replace(/^http/i,'hxxp')
+    .replace(/\./g,'[.]').replace(/@/g,'[at]');
+}
+
+const PATTERNS = {
+  ipv4: /\b(?:(?:25[0-5]|2[0-4]\d|1?\d{1,2})\.){3}(?:25[0-5]|2[0-4]\d|1?\d{1,2})\b/g,
+  ipv6: /\b(?:[A-Fa-f0-9]{1,4}:){2,7}[A-Fa-f0-9]{1,4}\b/g,
+  url: /\bhttps?:\/\/[^\s"'<>\)\]]+/gi,
+  sha256: /\b[a-fA-F0-9]{64}\b/g,
+  sha1: /\b[a-fA-F0-9]{40}\b/g,
+  md5: /\b[a-fA-F0-9]{32}\b/g,
+  cve: /\bCVE[\s-]{1,3}(\d{4})[\s-]{1,3}(\d{4,7})\b/gi,
+  email: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+  domain: /\b(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+(?:com|net|org|biz|info|io|co|ru|cn|xyz|top|club|online|site|link|icu|cc|me|dev|app|tk|ga|cf|gq|ml)\b/gi,
+  attack: /\bT1[0-9]{3}(?:\.[0-9]{3})?\b/g
+};
+
+// Curated subset of common MITRE ATT&CK Enterprise technique names for quick display.
+// Not exhaustive — anything not listed still gets extracted and linked out to attack.mitre.org.
+const ATTACK_NAMES = {
+  'T1059':'Command and Scripting Interpreter','T1059.001':'PowerShell','T1059.003':'Windows Command Shell',
+  'T1055':'Process Injection','T1053':'Scheduled Task/Job','T1078':'Valid Accounts',
+  'T1190':'Exploit Public-Facing Application','T1133':'External Remote Services','T1566':'Phishing',
+  'T1566.001':'Spearphishing Attachment','T1566.002':'Spearphishing Link','T1105':'Ingress Tool Transfer',
+  'T1027':'Obfuscated Files or Information','T1036':'Masquerading','T1547':'Boot or Logon Autostart Execution',
+  'T1003':'OS Credential Dumping','T1082':'System Information Discovery','T1057':'Process Discovery',
+  'T1018':'Remote System Discovery','T1049':'System Network Connections Discovery','T1046':'Network Service Discovery',
+  'T1021':'Remote Services','T1021.001':'Remote Desktop Protocol','T1090':'Proxy','T1573':'Encrypted Channel',
+  'T1041':'Exfiltration Over C2 Channel','T1567':'Exfiltration Over Web Service','T1204':'User Execution',
+  'T1189':'Drive-by Compromise','T1195':'Supply Chain Compromise','T1486':'Data Encrypted for Impact',
+  'T1490':'Inhibit System Recovery','T1489':'Service Stop','T1070':'Indicator Removal','T1070.001':'Clear Windows Event Logs',
+  'T1071':'Application Layer Protocol','T1071.001':'Web Protocols','T1110':'Brute Force','T1098':'Account Manipulation',
+  'T1136':'Create Account','T1548':'Abuse Elevation Control Mechanism','T1210':'Exploitation of Remote Services',
+  'T1068':'Exploitation for Privilege Escalation','T1112':'Modify Registry','T1140':'Deobfuscate/Decode Files or Information',
+  'T1583':'Acquire Infrastructure','T1588':'Obtain Capabilities','T1608':'Stage Capabilities','T1583.001':'Domains',
+  'T1587':'Develop Capabilities','T1595':'Active Scanning','T1592':'Gather Victim Host Information',
+  'T1213':'Data from Information Repositories','T1074':'Data Staged','T1560':'Archive Collected Data',
+  'T1114':'Email Collection','T1056':'Input Capture','T1552':'Unsecured Credentials','T1552.001':'Credentials In Files',
+  'T1219':'Remote Access Software','T1571':'Non-Standard Port','T1132':'Data Encoding','T1497':'Virtualization/Sandbox Evasion',
+  'T1620':'Reflective Code Loading','T1622':'Debugger Evasion','T1218':'System Binary Proxy Execution',
+  'T1218.011':'Rundll32','T1547.001':'Registry Run Keys / Startup Folder'
+};
+
+let lastResults = null;
+
+async function extract(){
+  const raw = document.getElementById('input').value;
+  if(!raw.trim()){return;}
+  const btn = document.querySelector('button[onclick="extract()"]');
+  const errBox = getOrCreateErrorBox();
+  errBox.style.display='none';
+  if(btn){btn.textContent='Extracting...'; btn.disabled=true;}
+  try{
+    await runExtraction(raw);
+  }catch(e){
+    errBox.style.display='block';
+    errBox.textContent = 'Extraction hit an unexpected error: ' + e.message + ' — try a smaller excerpt or reload the page.';
+    console.error(e);
+  }finally{
+    if(btn){btn.textContent='Extract Indicators'; btn.disabled=false;}
+  }
+}
+
+function getOrCreateErrorBox(){
+  let box = document.getElementById('errBox');
+  if(!box){
+    box = document.createElement('div');
+    box.id='errBox';
+    box.style.cssText='display:none;margin-top:10px;padding:8px 12px;background:#2a1418;border:1px solid #5a2a2a;color:#e0524a;border-radius:3px;font-size:11.5px;';
+    document.querySelector('.panel').appendChild(box);
+  }
+  return box;
+}
+
+async function runExtraction(raw){
+  const text = refang(raw);
+
+  let urls = [...new Set((text.match(PATTERNS.url)||[]))];
+  let sha256 = [...new Set((text.match(PATTERNS.sha256)||[]))];
+  let sha1raw = [...new Set((text.match(PATTERNS.sha1)||[]))].filter(h=>!sha256.includes(h));
+  let md5raw = [...new Set((text.match(PATTERNS.md5)||[]))];
+  let cves = [];
+  { const re = PATTERNS.cve; let m; re.lastIndex = 0;
+    let cveHits = [];
+    while((m = re.exec(text)) !== null){ cveHits.push({id:'CVE-' + m[1] + '-' + m[2], index:m.index}); }
+    cves = [...new Set(cveHits.map(h=>h.id))];
+    var cveHitPositions = cveHits;
+  }
+  let emails = [...new Set((text.match(PATTERNS.email)||[]))];
+  let ipv4 = [...new Set((text.match(PATTERNS.ipv4)||[]))];
+  let ipv6 = [...new Set((text.match(PATTERNS.ipv6)||[]))].filter(x=>{
+    const parts = x.split(':');
+    if(parts.length<3) return false;
+    // reject clock-time false positives like 00:00:00 / 14:32:07 (all 2-digit numeric groups, valid time range)
+    const looksLikeClock = parts.every(p=>/^\d{1,2}$/.test(p)) &&
+      parts.every((p,i)=> i===0 ? Number(p)<24 : Number(p)<60);
+    return !looksLikeClock;
+  });
+  let domainsRaw = [...new Set((text.match(PATTERNS.domain)||[]))];
+  // strip domains that are just hostnames inside already-captured URLs, but still list separately if standalone
+  let urlHosts = urls.map(u=>{try{return new URL(u).hostname.toLowerCase();}catch(e){return null;}}).filter(Boolean);
+  let domains = domainsRaw.filter(d=>!urlHosts.includes(d.toLowerCase()));
+
+  let techniqueHits = [];
+  { const re = PATTERNS.attack; let m; re.lastIndex = 0;
+    while((m = re.exec(text)) !== null){ techniqueHits.push({id:m[0].toUpperCase(), index:m.index}); } }
+  let techniques = [...new Set(techniqueHits.map(h=>h.id))];
+
+  // Proximity linking: if a technique ID appears within ~400 chars of a CVE mention
+  // (same paragraph/bullet in most report formats), surface it as a textual co-occurrence.
+  // This is NOT an authoritative CVE-to-ATT&CK mapping — those don't exist as 1:1 data —
+  // it's just "these were mentioned near each other in the source text."
+  const PROXIMITY_WINDOW = 400;
+  const cveTechniqueMap = {};
+  cves.forEach(cveId=>{
+    const positions = cveHitPositions.filter(h=>h.id===cveId).map(h=>h.index);
+    const nearby = new Set();
+    positions.forEach(pos=>{
+      techniqueHits.forEach(t=>{
+        if(Math.abs(t.index - pos) <= PROXIMITY_WINDOW) nearby.add(t.id);
+      });
+    });
+    if(nearby.size) cveTechniqueMap[cveId] = [...nearby];
+  });
+
+  lastResults = {urls, sha256, sha1:sha1raw, md5:md5raw, cves, emails, ipv4, ipv6, domains, techniques, cveTechniqueMap};
+
+  renderStats(lastResults);
+  await renderResults(lastResults, text);
+  document.getElementById('exportPanel').style.display='block';
+}
+
+function renderStats(r){
+  const el = document.getElementById('stats');
+  const items = [
+    ['IPv4', r.ipv4.length],['IPv6', r.ipv6.length],['Domains', r.domains.length],
+    ['URLs', r.urls.length],['SHA256', r.sha256.length],['SHA1', r.sha1.length],
+    ['MD5', r.md5.length],['CVEs', r.cves.length],['Emails', r.emails.length],
+    ['ATT&CK', r.techniques.length]
+  ];
+  el.innerHTML = items.map(([l,n])=>`<div class="stat"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+}
+
+function lookupLinks(type, value){
+  const enc = encodeURIComponent(value);
+  let links = [];
+  if(type==='ip'){
+    links = [
+      ['VT', `https://www.virustotal.com/gui/ip-address/${enc}`],
+      ['AbuseIPDB', `https://www.abuseipdb.com/check/${enc}`],
+      ['Shodan', `https://www.shodan.io/host/${enc}`]
+    ];
+  } else if(type==='domain'){
+    links = [
+      ['VT', `https://www.virustotal.com/gui/domain/${enc}`],
+      ['urlscan', `https://urlscan.io/domain/${enc}`]
+    ];
+  } else if(type==='url'){
+    links = [
+      ['VT', `https://www.virustotal.com/gui/search/${enc}`],
+      ['urlscan', `https://urlscan.io/search/#${enc}`]
+    ];
+  } else if(type==='hash'){
+    links = [
+      ['VT', `https://www.virustotal.com/gui/file/${enc}`]
+    ];
+  } else if(type==='cve'){
+    links = [
+      ['NVD', `https://nvd.nist.gov/vuln/detail/${enc}`],
+      ['CVE.org', `https://www.cve.org/CVERecord?id=${enc}`]
+    ];
+  } else if(type==='attack'){
+    const parts = value.split('.');
+    const path = parts.length>1 ? `${parts[0]}/${parts[1]}` : parts[0];
+    links = [
+      ['MITRE', `https://attack.mitre.org/techniques/${path}/`]
+    ];
+  }
+  if(!links.length) return '';
+  return ' ' + links.map(([label,href])=>
+    `<a href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent);text-decoration:none;font-size:10px;border:1px solid var(--accent-dim);padding:1px 5px;border-radius:2px;margin-left:4px;">${label} ↗</a>`
+  ).join('');
+}
+
+function listBlock(items, flagSet, type, annotateMap){
+  const df = document.getElementById('defangDisplay').checked;
+  if(!items.length) return '<div class="empty">None found</div>';
+  return '<div class="ioc-list">'+items.map(i=>{
+    const flagged = flagSet && flagSet.has(i);
+    const label = type==='attack' ? `${i}${ATTACK_NAMES[i] ? ' — '+ATTACK_NAMES[i] : ' — unlisted, verify at MITRE'}` : (df?defang(i):i);
+    let annotation = '';
+    if(annotateMap && annotateMap[i] && annotateMap[i].length){
+      annotation = ' <span style="color:var(--amber);font-size:10.5px;">→ nearby: ' +
+        annotateMap[i].map(t=>ATTACK_NAMES[t]?`${t} (${ATTACK_NAMES[t]})`:t).join(', ') + '</span>';
+    }
+    return `<div class="${flagged?'flag':''}">${label}${flagged?' <span class=\"kev-hit\">KEV</span>':''}${annotation}${type?lookupLinks(type,i):''}</div>`;
+  }).join('')+'</div>';
+}
+
+function quoted(arr){return arr.map(v=>'"'+v+'"').join(', ');}
+
+async function renderResults(r, text){
+  const el = document.getElementById('results');
+  let html = '';
+
+  // IP category (v4 + v6 combined for queries)
+  const allIps = [...r.ipv4, ...r.ipv6];
+  if(allIps.length){
+    html += catCard('Network — IP Addresses', allIps.length, listBlock(allIps, null, 'ip'), `
+      <div class="q-block"><div class="q-label">Splunk SPL <span>(copy)</span></div>
+      <pre id="q1">index=* (src_ip IN (${quoted(allIps)}) OR dest_ip IN (${quoted(allIps)}) OR dst_ip IN (${quoted(allIps)}))
+| stats count by src_ip, dest_ip, dst_ip, host, action</pre></div>
+      <div class="q-block"><div class="q-label">Microsoft Defender KQL</div>
+      <pre id="q2">DeviceNetworkEvents
+| where RemoteIP in (${quoted(allIps)}) or LocalIP in (${quoted(allIps)})
+| project Timestamp, DeviceName, RemoteIP, RemotePort, LocalIP, InitiatingProcessFileName</pre></div>
+    `, ['q1','q2'], allIps);
+  }
+
+  if(r.domains.length){
+    html += catCard('Network — Domains', r.domains.length, listBlock(r.domains, null, 'domain'), `
+      <div class="q-block"><div class="q-label">Splunk SPL</div>
+      <pre id="q3">index=* (query IN (${quoted(r.domains)}) OR dest_host IN (${quoted(r.domains)}) OR url IN (${quoted(r.domains)}))
+| stats count by query, dest_host, src_ip</pre></div>
+      <div class="q-block"><div class="q-label">Microsoft Defender KQL</div>
+      <pre id="q4">DeviceNetworkEvents
+| where RemoteUrl has_any (${quoted(r.domains)})
+| project Timestamp, DeviceName, RemoteUrl, RemoteIP, InitiatingProcessFileName</pre></div>
+    `, ['q3','q4'], r.domains);
+  }
+
+  if(r.urls.length){
+    html += catCard('Network — URLs', r.urls.length, listBlock(r.urls, null, 'url'), `
+      <div class="q-block"><div class="q-label">Splunk SPL</div>
+      <pre id="q5">index=* url IN (${quoted(r.urls)})
+| stats count by url, src_ip, http_user_agent</pre></div>
+      <div class="q-block"><div class="q-label">Microsoft Defender KQL</div>
+      <pre id="q6">DeviceNetworkEvents
+| where RemoteUrl in (${quoted(r.urls)})
+| project Timestamp, DeviceName, RemoteUrl, InitiatingProcessFileName, InitiatingProcessCommandLine</pre></div>
+    `, ['q5','q6'], r.urls);
+  }
+
+  const hashes = [...r.sha256, ...r.sha1, ...r.md5];
+  if(hashes.length){
+    html += catCard('File Hashes', hashes.length,
+      listBlock(r.sha256, null, 'hash')+listBlock(r.sha1, null, 'hash')+listBlock(r.md5, null, 'hash'), `
+      <div class="q-block"><div class="q-label">Splunk SPL</div>
+      <pre id="q7">index=* (file_hash IN (${quoted(hashes)}) OR SHA256 IN (${quoted(r.sha256)}) OR MD5 IN (${quoted(r.md5)}))
+| stats count by file_hash, file_name, host</pre></div>
+      <div class="q-block"><div class="q-label">Microsoft Defender KQL</div>
+      <pre id="q8">DeviceFileEvents
+| where SHA256 in (${quoted(r.sha256)}) or MD5 in (${quoted(r.md5)}) or SHA1 in (${quoted(r.sha1)})
+| project Timestamp, DeviceName, FileName, SHA256, MD5, FolderPath, InitiatingProcessFileName</pre></div>
+      <div class="q-block"><div class="q-label">Splunk SPL — Asset Exposure Check (file presence, endpoint index)</div>
+      <pre id="q14">\`comment("Adjust index to your EDR/Tanium-forwarded endpoint data. Checks whether the hash exists ANYWHERE on any asset, not just in traffic/events.")\`
+index=endpoint OR index=tanium
+(sha256 IN (${quoted(r.sha256)}) OR md5 IN (${quoted(r.md5)}) OR sha1 IN (${quoted(r.sha1)}))
+| stats values(file_path) as paths, latest(_time) as last_seen by host, sha256, md5
+| lookup cmdb_assets host OUTPUT asset_owner, criticality, environment</pre></div>
+      <div class="q-block"><div class="q-label">Tanium — File Hash Presence Question</div>
+      <pre id="q15">Get Computer Name and IP Address and Operating System
+from all machines
+with File Hash Match[${hashes.join(', ')}]
+
+\`comment: exact sensor name (File Hash Match / File Details / Comply - File Hash) depends on the content pack installed.\`
+\`comment: if no hash sensor is deployed, correlate via Tanium Trace or forward EDR file-hash telemetry into Splunk/Tanium and use the SPL query above instead.\`</pre></div>
+    `, ['q7','q8','q14','q15'], hashes);
+  }
+
+  if(r.emails.length){
+    html += catCard('Email Addresses', r.emails.length, listBlock(r.emails), `
+      <div class="q-block"><div class="q-label">Microsoft Defender KQL</div>
+      <pre id="q9">EmailEvents
+| where SenderFromAddress in (${quoted(r.emails)}) or RecipientEmailAddress in (${quoted(r.emails)})
+| project Timestamp, SenderFromAddress, RecipientEmailAddress, Subject, ThreatTypes</pre></div>
+    `, ['q9'], r.emails);
+  }
+
+  if(r.techniques.length){
+    const unlisted = r.techniques.filter(t=>!ATTACK_NAMES[t]);
+    let attackNote = '';
+    if(unlisted.length){
+      attackNote = `<div class="live-status err">${unlisted.length} of ${r.techniques.length} technique IDs aren't in this tool's built-in name list (still extracted correctly, just unlabeled here) — click MITRE ↗ to confirm.</div>`;
+    }
+    html += catCard('ATT&CK Techniques', r.techniques.length, listBlock(r.techniques, null, 'attack') + attackNote, `
+      <div class="q-block"><div class="q-label">Splunk SPL — Detection Coverage / Tagged Events</div>
+      <pre id="q16">\`comment("Assumes ATT&CK tagging via Splunk Security Essentials, ES correlation searches, or your own annotations.mitre_attack field. Adjust field name to match your environment.")\`
+index=* (annotations.mitre_attack IN (${quoted(r.techniques)}) OR mitre_technique_id IN (${quoted(r.techniques)}))
+| stats count by mitre_technique_id, host, sourcetype
+| sort -count</pre></div>
+      <div class="q-block"><div class="q-label">Cross-reference</div>
+      <pre id="q17">These technique IDs are the adversary behaviors tied to this report.
+Cross-check against your ATT&CK coverage heatmap to see which are already
+instrumented vs. blind spots before building new detections.</pre></div>
+    `, ['q16','q17'], r.techniques);
+  }
+
+  if(r.cves.length || /cve/i.test(text)){
+    const rawMentions = (text.match(/CVE/gi)||[]).length;
+    let kevSet = new Set();
+    let kevStatus = '';
+    if(rawMentions > r.cves.length){
+      kevStatus += `<div class="live-status err">Heads up: the text contains ${rawMentions} literal "CVE" mentions but only ${r.cves.length} were extracted as valid IDs — some may use a format this tool doesn't recognize yet. Paste a snippet of a missed one and it can be added.</div>`;
+    }
+    if(document.getElementById('kevCheck').checked){
+      try{
+        const resp = await fetch('https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json');
+        if(!resp.ok) throw new Error('bad response');
+        const data = await resp.json();
+        const kevIds = new Set((data.vulnerabilities||[]).map(v=>v.cveID.toUpperCase()));
+        r.cves.forEach(c=>{ if(kevIds.has(c)) kevSet.add(c); });
+        kevStatus = `<div class="live-status ok">CISA KEV catalog loaded live (${(data.vulnerabilities||[]).length} entries) — ${kevSet.size} of ${r.cves.length} extracted CVEs are actively exploited.</div>`;
+      }catch(e){
+        kevStatus = `<div class="live-status err">Live CISA KEV lookup unavailable (network/CORS) — showing extracted CVEs only. Check manually at cisa.gov/kev.</div>`;
+      }
+    }
+    const hasProximity = r.cves.some(c=>r.cveTechniqueMap[c] && r.cveTechniqueMap[c].length);
+    const proximityNote = hasProximity ? `<div class="live-status" style="color:var(--text-dim);">"→ nearby" tags show ATT&CK technique IDs mentioned close to that CVE in your pasted text — a textual co-occurrence, not an official CVE-to-ATT&CK mapping (no such 1:1 mapping exists).</div>` : '';
+    html += catCard('CVE References', r.cves.length,
+      listBlock(r.cves, kevSet, 'cve', r.cveTechniqueMap) + kevStatus + proximityNote, `
+      <div class="q-block"><div class="q-label">Defender TVM (exposure check)</div>
+      <pre id="q10">DeviceTvmSoftwareVulnerabilities
+| where CveId in (${quoted(r.cves)})
+| project DeviceName, SoftwareName, SoftwareVersion, CveId, VulnerabilitySeverityLevel</pre></div>
+      <div class="q-block"><div class="q-label">Tenable.io / .sc equivalent filter</div>
+      <pre id="q11">plugin.cve in (${quoted(r.cves)})</pre></div>
+      <div class="q-block"><div class="q-label">Splunk SPL — Vulnerability/Asset Exposure Check</div>
+      <pre id="q12">\`comment("Adjust index/sourcetype to match your Tenable/Qualys/Nessus ingest. Common field names shown; rename to match your TA/CIM mapping.")\`
+index=vuln_mgmt OR index=tenable OR sourcetype=tenable:sc:vuln
+(cve_id IN (${quoted(r.cves)}) OR plugin.cve IN (${quoted(r.cves)}) OR cve IN (${quoted(r.cves)}))
+| stats count by host, ip, cve_id, plugin_name, severity, first_seen, last_seen
+| lookup cmdb_assets ip OUTPUT asset_owner, criticality, environment
+| sort -severity</pre></div>
+      <div class="q-block"><div class="q-label">Tanium — Comply / Asset Exposure Question</div>
+      <pre id="q13">Get Computer Name and IP Address and Operating System and Comply - Application Vulnerability CVE ID and Comply - Application Vulnerability Severity
+from all machines
+with Comply - Application Vulnerability CVE ID contains "${r.cves[0]||'CVE-XXXX-XXXXX'}"
+${r.cves.slice(1).map(c=>`or Comply - Application Vulnerability CVE ID contains "${c}"`).join('\n')}
+
+\`comment: sensor names depend on which Tanium Comply/Vulnerability content pack is installed.\`
+\`comment: if Comply is not deployed, fall back to installed-software correlation, e.g.:\`
+\`comment: Get Computer Name and IP Address and Installed Applications from all machines with Installed Applications contains "<affected product name>"\`</pre></div>
+    `, ['q10','q11','q12','q13'], r.cves);
+  }
+
+  el.innerHTML = html || `<div class="panel"><div class="empty">
+    No indicators found in this text.<br><br>
+    This usually means the pasted content is <strong>documentation or a methodology page</strong>
+    (describing what a report covers) rather than an actual report/log export with live IPs, hashes,
+    or domains — CVE IDs are still extracted from documentation, but network/file indicators only appear
+    in this list when the pasted text actually contains them.<br><br>
+    Try Load Sample to confirm the extractor is working, then paste the raw report/log data itself.
+  </div></div>`;
+  attachCopyButtons();
+}
+
+function catCard(title, count, listHtml, queriesHtml, ids, copyItems){
+  let copyBtn = '';
+  if(copyItems && copyItems.length){
+    const payload = btoa(unescape(encodeURIComponent(copyItems.join('\n'))));
+    copyBtn = `<button class="small ghost copy-all-btn" data-copy-b64="${payload}" onclick="copyAllFromButton(this)" style="margin-left:10px;">Copy All (${copyItems.length})</button>`;
+  }
+  return `<div class="cat">
+    <div class="cat-head"><span class="name">${title}</span><span style="display:flex;align-items:center;"><span class="count">${count} unique</span>${copyBtn}</span></div>
+    <div class="cat-body">
+      ${listHtml}
+      <div class="queries">${queriesHtml}</div>
+    </div>
+  </div>`;
+}
+
+function copyAllFromButton(btn){
+  try{
+    const text = decodeURIComponent(escape(atob(btn.dataset.copyB64)));
+    navigator.clipboard.writeText(text);
+    const original = btn.textContent;
+    btn.textContent = 'Copied ✓';
+    setTimeout(()=>{ btn.textContent = original; }, 1200);
+  }catch(e){
+    console.error('Copy failed', e);
+  }
+}
+
+function attachCopyButtons(){
+  document.querySelectorAll('.q-label').forEach(lbl=>{
+    if(lbl.querySelector('.copy-btn')) return;
+    const span = lbl.querySelector('span');
+    if(!span) return;
+    const btn = document.createElement('button');
+    btn.className='small ghost copy-btn';
+    btn.textContent='Copy';
+    btn.onclick=()=>{
+      const pre = lbl.nextElementSibling;
+      navigator.clipboard.writeText(pre.textContent);
+      btn.textContent='Copied';
+      setTimeout(()=>btn.textContent='Copy',1200);
+    };
+    span.replaceWith(btn);
+  });
+}
+
+function copyMarkdown(){
+  if(!lastResults){return;}
+  const r = lastResults;
+  const sec = (title, arr) => arr.length ? `### ${title} (${arr.length})\n` + arr.map(x=>'- `'+x+'`').join('\n') + '\n\n' : '';
+  let md = `## IOC Extraction Summary\n_Generated ${new Date().toISOString()}_\n\n`;
+  md += sec('IPv4', r.ipv4) + sec('IPv6', r.ipv6) + sec('Domains', r.domains) + sec('URLs', r.urls);
+  md += sec('SHA256', r.sha256) + sec('SHA1', r.sha1) + sec('MD5', r.md5);
+  md += sec('CVEs', r.cves) + sec('Emails', r.emails);
+  md += sec('ATT&CK Techniques', r.techniques.map(t=>ATTACK_NAMES[t]?`${t} (${ATTACK_NAMES[t]})`:t));
+  navigator.clipboard.writeText(md);
+  const s = document.getElementById('exportStatus');
+  s.textContent = 'Copied to clipboard';
+  s.className='live-status ok';
+  setTimeout(()=>{s.textContent='';},2000);
+}
+</script>
+</body>
+</html>
